@@ -1,0 +1,10 @@
+# Dépendances pour Google Colab / Kaggle (Python 3.10 à 3.12).
+# torch, torchvision, numpy, scipy, opencv, matplotlib, pandas, pyyaml, tqdm, einops et
+# huggingface-hub sont déjà installés sur ces plateformes : on ne réinstalle PAS torch.
+roma
+trimesh
+open3d
+einops
+huggingface-hub
+pyyaml
+pandas

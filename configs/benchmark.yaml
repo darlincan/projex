@@ -1,0 +1,64 @@
+# =============================================================================
+#  PROTOCOLE COMMUN — benchmark de reconstruction 3D sous-marine par pointmaps
+#  Ce fichier est PARTAGÉ par les 3 membres (DUSt3R / MASt3R / MUSt3R).
+#  NE PAS le modifier sans prévenir le groupe : il garantit que tout le monde
+#  évalue exactement les mêmes images, avec la même vérité terrain.
+# =============================================================================
+
+dataset:
+  name: "Mermaid Underwater Dataset [SR202204][LDM-S]#D01 (SEAL / EPITA)"
+  images_dir: data/raw/SR202204_LDM-S_D01      # 1244 images GoPro Hero3, 3840x2880
+  gt_poses_xml: data/raw/107177.xml            # poses issues d'un bundle adjustment (mètres)
+  # Convention des poses GT : caméra -> monde, repère caméra OpenCV
+  # (x droite, y bas, z devant), comme DUSt3R/MASt3R/MUSt3R.
+
+camera:
+  width: 3840
+  height: 2880
+  # Calibration officielle (auto-calibration sous l'eau, page SEANOE du jeu de données),
+  # convention Agisoft Metashape : cx, cy = décalage par rapport au centre de l'image ;
+  # P1/P2 sont inversés par rapport à OpenCV (conversion faite dans preprocess.py).
+  calibration: {f: 2334.29, cx: -12.752, cy: -16.6962,
+                k1: -0.222446, k2: 0.310621, k3: -0.0835057, p1: -0.000995472, p2: -7.8498e-05}
+  # A priori sans calibration (EXIF : 16 mm équivalent 35 mm), gardé pour mémoire :
+  # f_air = 16 / 43.27 * diagonale ≈ 1775 px ; sous l'eau ×1.333 ≈ 2366 px (calibration : 2334 px)
+  focal_35mm_equiv: 16.0
+  water_refraction_index: 1.333
+
+# Résolution commune d'entrée : toutes les méthodes reçoivent les MÊMES images
+# pré-calculées (côté long = 1024 px) puis les redimensionnent à 512 px en interne.
+benchmark:
+  root: benchmark                 # dossier généré par scripts/prepare_benchmark.py
+  stored_long_side: 1024
+  network_long_side: 512
+
+# Séquences figées (indices = numéros d'acquisition des images).
+sequences:
+  T5:    {start: 0, stop: 10,   step: 2, description: "Test d'installation (5 images, quelques minutes, même sans GPU) - PAS une séquence d'évaluation"}
+  S20:   {start: 0, stop: 40,   step: 2, description: "Courte (20 images, ~0.5 m entre images) - mise au point"}
+  M50:   {start: 0, stop: 250,  step: 5, description: "Moyenne (50 images, ~1.2 m entre images) - comparaison principale"}
+  L200:  {start: 0, stop: 1244, step: 6, description: "Longue (~208 images, site complet, boucles) - dérive et passage à l'échelle"}
+  # Toutes les images qui voient la statue de la sirène (position triangulée à partir des
+  # poses GT : environ (-1.98, 3.06, -4.17) m), soit 145 vues en 13 passages ; on en garde 1 sur 3.
+  # Objet d'intérêt (jumeau numérique « patrimoine ») + fermetures de boucle obligatoires.
+  SIRENE:
+    description: "Statue de la sirène (49 images, 13 passages non consécutifs) - objet d'intérêt, boucles"
+    indices: [64, 67, 70, 363, 366, 369, 372, 375, 411, 414, 504, 507, 514, 607, 666, 669, 672, 675,
+              768, 771, 774, 783, 787, 793, 796, 929, 933, 943, 946, 949, 1009, 1013, 1016, 1019, 1022,
+              1025, 1091, 1094, 1097, 1100, 1103, 1106, 1109, 1112, 1195, 1198, 1201, 1204, 1207]
+
+# Variantes de prétraitement (indépendantes du modèle), voir src/uw_recon/preprocess.py
+preprocessing:
+  - raw        # simple redimensionnement
+  - wb         # balance des blancs "gray-world"
+  - clahe      # égalisation de contraste locale (canal L de Lab)
+  - uwcc       # correction couleur sous-marine complète : compensation rouge/bleu + WB + CLAHE
+  - undist     # correction de la distorsion du grand-angle (calibration officielle), sans couleur
+  - undist_uwcc  # distorsion corrigée + correction couleur
+
+# Paramètres d'évaluation (identiques pour tous)
+evaluation:
+  rra_rta_thresholds_deg: [5, 15, 30]
+  maa_max_threshold_deg: 30
+  ate_inlier_thresholds_m: [0.05, 0.10, 0.25]
+  cloud_fscore_threshold_m: 0.05

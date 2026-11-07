@@ -1,0 +1,29 @@
+[project]
+name = "uw-dust3r"
+version = "0.1.0"
+description = "Reconstruction 3D sous-marine par pointmaps (DUSt3R)"
+requires-python = ">=3.11,<3.12"
+dependencies = ["torch (>=2.14.1,<3.0.0)", "torchvision (>=0.29.1,<0.30.0)", "scipy (>=1.17,<1.18)", "roma (>=1.6.1,<2.0.0)", "gradio (>=6.29.1,<7.0.0)", "matplotlib (>=3.11.2,<4.0.0)", "tqdm (>=4.70.1,<5.0.0)", "opencv-python (>=5.0.0.93,<6.0.0.0)", "einops (>=0.8.2,<0.9.0)", "trimesh (>=5.1.1,<6.0.0)", "tensorboard (>=2.21.0,<3.0.0)", "pyglet (<2)", "huggingface-hub[torch] (>=0.22)", "open3d (>=0.20.0,<0.21.0)"]
+
+[tool.poetry]
+# Notre code (src/uw_recon) + le package dust3r du sous-module git,
+# installés en mode éditable dans le venv : `import dust3r` marche partout.
+packages = [
+    { include = "uw_recon", from = "src" },
+    { include = "dust3r", from = "third_party/dust3r" },
+]
+
+# Index PyTorch pour les wheels CUDA.
+# Adapte "cu126" à ta version (cu118, cu126, cu128... ou "cpu"), voir pytorch.org.
+[[tool.poetry.source]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+priority = "explicit"
+
+
+[tool.poetry.dependencies]
+torch = {source = "pytorch-cu126"}
+torchvision = {source = "pytorch-cu126"}
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

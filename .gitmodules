@@ -1,0 +1,9 @@
+[submodule "third_party/dust3r"]
+	path = third_party/dust3r
+	url = https://github.com/naver/dust3r
+[submodule "third_party/mast3r"]
+	path = third_party/mast3r
+	url = https://github.com/naver/mast3r
+[submodule "third_party/must3r"]
+	path = third_party/must3r
+	url = https://github.com/naver/must3r

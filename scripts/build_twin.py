@@ -114,12 +114,15 @@ def main():
     ap.add_argument("--poisson-depth", type=int, default=10)
     ap.add_argument("--density-quantile", type=float, default=0.05)
     ap.add_argument("--max-triangles", type=int, default=1_000_000)
+    ap.add_argument("--crop-radius", type=float, default=None,
+                    help="ne garde que les points à moins de R m de la statue (jumeau de la statue seule)")
+    ap.add_argument("--out-name", default="twin", help="sous-dossier de sortie (défaut : twin)")
     ap.add_argument("--compare", type=Path, default=None,
                     help="run d'une autre méthode sur la même zone, dont le jumeau est déjà construit")
     args = ap.parse_args()
 
     run = args.run.resolve()
-    out = run / "twin"
+    out = run / args.out_name
     out.mkdir(exist_ok=True)
     meta, poses, pts, cols = load_run(run)
     s, R, t = gt_sim3(run, meta, poses)
@@ -133,6 +136,9 @@ def main():
 
     # 1. nettoyage, en mètres
     p, c = crop_near_cameras(p, cols, cams, args.max_cam_dist)
+    if args.crop_radius:
+        m = np.linalg.norm(p - STATUE_GT, axis=1) < args.crop_radius
+        p, c = p[m], (c[m] if c is not None else None)
     p, c = clean_cloud(p, c, voxel=args.voxel, nb_neighbors=20, std_ratio=2.0)
     print(f"  nuage : {len(p):,} points (voxel {args.voxel * 100:.0f} cm, < {args.max_cam_dist} m des caméras)")
     trimesh.PointCloud(p, colors=c).export(out / "twin_cloud.ply")

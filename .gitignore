@@ -1,9 +1,9 @@
 .venv
 __pycache__/
 data/
+outputs
+benchmark 
 checkpoints
-outputs/
 *.ply
 *.npy
-benchmark/
 *.part

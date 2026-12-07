@@ -86,6 +86,8 @@ def run(method: str, reconstruct: Callable, description: str, add_args: Callable
         points=pts, colors=cols,
     )
     save_prediction(pred, out_dir)
+    if "save_extra" in r:   # fichiers propres à la méthode (ex. views.npz de MUSt3R)
+        r["save_extra"](out_dir)
     n = 0 if pts is None else len(pts)
     print(f"[{method}] {n:,} points, {total:.0f} s -> {out_dir}")
     if args.sequence:

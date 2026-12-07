@@ -40,6 +40,7 @@ except ImportError:
 from must3r.demo.inference import must3r_inference  # noqa: E402
 from must3r.model import load_model  # noqa: E402
 
+from uw_recon.fusion import depth_edge_mask, save_views, to_camera_frame  # noqa: E402
 from uw_recon.runner import run  # noqa: E402
 
 CKPT = ROOT / "checkpoints" / "MUSt3R_512.pth"
@@ -50,6 +51,10 @@ def add_args(p):
     p.add_argument("--num-mem", type=int, default=50, help="Images clés en mémoire (plafonné à N)")
     p.add_argument("--refinements", type=int, default=0)
     p.add_argument("--amp", choices=["none", "fp16", "bf16"], default="none")
+    p.add_argument("--save-views", action="store_true",
+                   help="Enregistre les cartes de points par vue (views.npz), pour refusionner (scripts/fuse_views.py)")
+    p.add_argument("--edge-rel", type=float, default=None,
+                   help="Retire les « rideaux » aux bords des objets (ex. 0.03) ; défaut : pas de filtre")
 
 
 def reconstruct(files, args, cfg):
@@ -66,22 +71,35 @@ def reconstruct(files, args, cfg):
     # confiances MUSt3R dans [1, ~3.3] (médiane ~2.3 sur nos images) ; n'influe que sur le nuage
     thr = 1.5 if args.min_conf is None else args.min_conf
     poses, Ks, pts, cols = [], [], [], []
+    v_pts, v_conf, v_col = [], [], []
     for i in order:
         H, W = (int(v) for v in scene.true_shape[i])
         f = float(scene.focals[i])
-        poses.append(np.asarray(scene.cams2world[i], dtype=np.float64))
+        c2w = np.asarray(scene.cams2world[i], dtype=np.float64)
+        poses.append(c2w)
         Ks.append(np.array([[f, 0, W / 2], [0, f, H / 2], [0, 0, 1]]))
         x = scene.x_out[i]
-        m = (x["conf"] >= thr).numpy().ravel()
-        pts.append(x["pts3d"].numpy().reshape(-1, 3)[m])
-        cols.append((np.asarray(scene.imgs[i]).reshape(-1, 3)[m] * 255).astype(np.uint8))
+        p3 = x["pts3d"].float().numpy().reshape(H, W, 3)
+        cf = x["conf"].float().numpy().reshape(H, W)
+        col = (np.asarray(scene.imgs[i]).reshape(H, W, 3) * 255).astype(np.uint8)
+        pc = to_camera_frame(p3.reshape(-1, 3), c2w).reshape(H, W, 3)
+        m = cf >= thr
+        if args.edge_rel:
+            m &= ~depth_edge_mask(pc[..., 2], args.edge_rel)
+        pts.append(p3[m])
+        cols.append(col[m])
+        if args.save_views:
+            v_pts.append(pc); v_conf.append(cf); v_col.append(col)
     del model
     torch.cuda.empty_cache()
     H, W = (int(v) for v in scene.true_shape[0])
-    return {"poses_c2w": np.stack(poses), "intrinsics": np.stack(Ks), "image_size": (W, H),
-            "points": np.concatenate(pts), "colors": np.concatenate(cols),
-            "metric": False,   # à vérifier expérimentalement : sim3_scale proche de 1 => échelle métrique
-            "params": {"conf_thr_used": thr, "num_mem_used": n_mem}}
+    out = {"poses_c2w": np.stack(poses), "intrinsics": np.stack(Ks), "image_size": (W, H),
+           "points": np.concatenate(pts), "colors": np.concatenate(cols),
+           "metric": False,   # à vérifier expérimentalement : sim3_scale proche de 1 => échelle métrique
+           "params": {"conf_thr_used": thr, "num_mem_used": n_mem}}
+    if args.save_views:
+        out["save_extra"] = lambda d: save_views(d / "views.npz", v_pts, v_conf, v_col)
+    return out
 
 
 if __name__ == "__main__":

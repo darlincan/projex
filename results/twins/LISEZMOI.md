@@ -14,3 +14,5 @@ Ouvrir les `.glb` dans Blender, MeshLab ou un visualiseur glTF en ligne. Coordon
 | 7_must3r_seul | MUSt3R seul, sans ajustement (point de départ) | outputs/must3r/ZONE/statue_must3r/twin |
 
 Comparaisons : ../mvs_p4_p6_p7_orbit.png, ../mvs_p4_p7_view70.png, ../comparison.csv
+| 8_pisteB_tsdf_mvs.glb | outputs/kaggle_phase9/outputs/depthfusion/ZONE6/mvs_clean (piste B : fusion TSDF de la profondeur MVS, une seule surface, fond 3,3 cm) |
+| 9_pisteB_hybride_moge.glb | outputs/kaggle_phase9/outputs/depthfusion/ZONE6/moge_hybrid_clean (piste B : MVS + MoGe-2 pour les trous ; fragments résiduels) |

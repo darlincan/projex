@@ -18,10 +18,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-COLS = ["method", "sequence", "variant", "run", "n_images", "ate_rmse_m", "ate_rmse_pct_path",
+COLS = ["method", "sequence", "variant", "run", "n_images", "ate_rmse_m", "ate_median_m", "ate_rmse_pct_path",
         "cams_within_10cm", "RRA@5", "RTA@5", "RRA@15", "RTA@15", "mAA@30", "rpe_rot_deg", "rpe_trans_m",
         "sim3_scale", "metric_scale_error", "ate_rmse_m_noscale", "focal_median_px_fullres", "runtime_total_s", "peak_gpu_mem_mb",
-        "n_points", "chamfer_m", "fscore@0.05"]
+        "n_points", "chamfer_m", "fscore@0.05", "dir"]
 
 
 def main():
@@ -31,7 +31,14 @@ def main():
     ap.add_argument("--out", type=Path, default=ROOT / "results")
     args = ap.parse_args()
 
-    rows = [json.loads(p.read_text()) for r in args.roots for p in sorted(r.rglob("metrics.json"))]
+    rows = []
+    for r in args.roots:
+        for p in sorted(r.rglob("metrics.json")):
+            row = json.loads(p.read_text())
+            # dossier réel du run (deux runs peuvent avoir le même nom : local / sortie d'un kernel Kaggle)
+            d = p.parent.resolve()
+            row["dir"] = str(d.relative_to(ROOT)) if d.is_relative_to(ROOT) else str(d)
+            rows.append(row)
     if not rows:
         raise SystemExit("Aucun metrics.json trouvé : lance d'abord scripts/evaluate.py")
     df = pd.DataFrame(rows)
